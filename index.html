@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Youssef Nasser – VR Living Room</title>
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+<style>
+body{margin:0;font-family:system-ui,sans-serif}
+#ui{position:fixed;z-index:9;left:50%;bottom:14px;transform:translateX(-50%);background:#000b;color:#fff;padding:10px 14px;border-radius:18px;text-align:center;width:max-content;max-width:94vw}
+button{border:0;border-radius:20px;padding:9px 14px;margin:3px;cursor:pointer}
+button.on{background:#d8ad63}
+small{display:block;opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="wood" width="512" height="512" hidden></canvas><canvas id="marble" width="512" height="512" hidden></canvas><canvas id="fabric" width="256" height="256" hidden></canvas>
+<div id="ui"><b>Youssef Nasser · <span id="name"></span></b><br>
+<button id="bA">Design A</button><button id="bB">Design B</button><button id="bN"></button><button id="bC">💡 Ceiling</button><button id="bT">📺 TV</button>
+<small>Drag to look · WASD to walk · click the armchair, lamp or TV</small></div>
+<script>
+/* textures drawn in code */
+function tex(id,base,draw){const c=document.getElementById(id),g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,c.width,c.height);draw(g,c.width);}
+const R=Math.random;
+tex('wood','#e8e0d6',(g,s)=>{for(let i=0;i<8;i++){g.fillStyle=`rgba(90,50,20,${R()*.18})`;g.fillRect(i*64,0,64,s);g.fillStyle='rgba(40,20,5,.5)';g.fillRect(i*64,0,2,s);g.fillRect(i*64,R()*s,64,2);}
+ for(let i=0;i<500;i++){g.fillStyle=`rgba(80,45,20,${R()*.14})`;g.fillRect(R()*s,R()*s,1+R()*2,20+R()*90);}});
+tex('marble','#f4f2ee',(g,s)=>{for(let i=0;i<22;i++){g.strokeStyle=`rgba(110,105,100,${.1+R()*.35})`;g.lineWidth=R()*2.5;g.beginPath();let x=R()*s,y=0;g.moveTo(x,y);while(y<s){x+=R()*70-30;y+=20+R()*30;g.lineTo(x,y);}g.stroke();}});
+tex('fabric','#eee',(g,s)=>{for(let i=0;i<9000;i++){g.fillStyle=R()>.5?'rgba(255,255,255,.6)':'rgba(0,0,0,.13)';g.fillRect(R()*s,R()*s,2,2);}});
+/* rounded box for soft furniture */
+AFRAME.registerGeometry('rbox',{schema:{w:{default:1},h:{default:1},d:{default:1},r:{default:.08}},
+ init(p){const T=THREE,r=Math.min(p.r,p.w/2.2,p.h/2.2,p.d/2.2),x=p.w/2-r,y=p.h/2-r,s=new T.Shape();
+ s.absarc(x,y,.001,0,Math.PI/2);s.absarc(-x,y,.001,Math.PI/2,Math.PI);s.absarc(-x,-y,.001,Math.PI,Math.PI*1.5);s.absarc(x,-y,.001,Math.PI*1.5,Math.PI*2);
+ this.geometry=new T.ExtrudeGeometry(s,{depth:p.d-2*r,bevelThickness:r,bevelSize:r,bevelSegments:4,curveSegments:8});this.geometry.translate(0,0,-(p.d-2*r)/2);}});
+</script>
+<a-scene cursor="rayOrigin: mouse" raycaster="objects: .click" renderer="antialias: true" shadow="type: pcfsoft">
+ <a-entity id="room"></a-entity>
+ <a-entity id="amb" light="type: ambient"></a-entity>
+ <a-entity id="sun" light="type: directional; castShadow: true; shadowMapWidth: 2048; shadowMapHeight: 2048; shadowBias: -0.0005" position="1.5 3.5 4"></a-entity>
+ <a-entity id="c1" light="type: point; distance: 6; decay: 1.4" position="0 2.55 -1.2"></a-entity>
+ <a-entity id="c2" light="type: point; distance: 4; decay: 1.6" position="-2.2 1.6 -2.2"></a-entity>
+ <a-camera position="0 1.55 2.7" wasd-controls="acceleration: 15" near="0.1"></a-camera>
+</a-scene>
+<script>
+const room=document.querySelector('#room');
+function el(tag,a,p=room){const e=document.createElement(tag);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;}
+const group=p=>el('a-entity',{},p);
+/* every part takes a material key, so themes can restyle the whole room */
+function part(geo,key,x,y,z,p=room,rot){const e=el('a-entity',{geometry:geo,position:`${x} ${y} ${z}`,class:key},p);if(rot)e.setAttribute('rotation',rot);return e;}
+const box=(k,x,y,z,w,h,d,p,rot)=>part(`primitive: box; width:${w}; height:${h}; depth:${d}`,k,x,y,z,p,rot);
+const soft=(k,x,y,z,w,h,d,p,rot,r=.09)=>{const e=part(`primitive: rbox; w:${w}; h:${h}; d:${d}; r:${r}`,k,x,y,z,p,rot);e.setAttribute('shadow','cast: true; receive: true');return e;};
+const cyl=(k,x,y,z,r,h,p)=>{const e=part(`primitive: cylinder; radius:${r}; height:${h}; segmentsRadial:40`,k,x,y,z,p);e.setAttribute('shadow','cast: true; receive: true');return e;};
+const ball=(k,x,y,z,r,p)=>part(`primitive: sphere; radius:${r}`,k,x,y,z,p);
+const ring=(k,x,y,z,r,t,p)=>part(`primitive: torus; radius:${r}; radiusTubular:${t}; segmentsTubular:64`,k,x,y,z,p,'90 0 0');
+const A=group(),B=group();
+/* shell */
+box('floor',0,-.05,0,6.4,.1,6.4).setAttribute('shadow','receive: true');
+box('wall',0,1.5,-3.05,6.4,3,.1);box('side',-3.15,1.5,0,.1,3,6.2);box('side',3.15,1.5,0,.1,3,6.2);
+[-3.07,3.07].forEach(x=>box('trim',x,.05,0,.05,.1,6.1));
+/* gypsum board ceiling: raised centre + dropped border + hidden cove light */
+box('ceil',0,3.08,0,6.4,.1,6.4);
+box('gyp',0,2.93,-2.55,6.2,.2,.9);box('gyp',0,2.93,2.55,6.2,.2,.9);box('gyp',-2.65,2.93,0,.9,.2,4.2);box('gyp',2.65,2.93,0,.9,.2,4.2);
+box('cove',0,2.9,-2.08,4.4,.05,.04);box('cove',0,2.9,2.08,4.4,.05,.04);box('cove',-2.18,2.9,0,.04,.05,4.16);box('cove',2.18,2.9,0,.04,.05,4.16);
+[-2.2,-1.1,0,1.1,2.2].forEach(x=>{ring('brass',x,2.825,-2.5,.07,.012);cyl('spot',x,2.828,-2.5,.06,.01);});
+[-1.3,0,1.3].forEach(z=>[-2.65,2.65].forEach(x=>cyl('spot',x,2.828,z,.06,.01)));
+/* A: linear gypsum lines. B: round gypsum rings */
+[-.9,.9].forEach(x=>{box('gyp',x,3,-.1,.3,.08,3.4,A);box('cove',x,2.955,-.1,.05,.01,3.2,A);});
+[[1.35,.09],[.8,.07]].forEach(([r,t])=>{ring('gyp',0,2.97,-.5,r,t,B);ring('cove',0,2.93,-.5,r-t,.018,B);});
+for(let i=0;i<14;i++){const a=i*Math.PI*2/14,y=2.2+(i%3)*.09;cyl('brass',Math.cos(a)*.34,(y+2.95)/2,-.5+Math.sin(a)*.34,.004,2.95-y,B);ball('spot',Math.cos(a)*.34,y,-.5+Math.sin(a)*.34,.045,B);}
+/* A: walnut slats, marble TV panel */
+for(let i=0;i<14;i++){box('slat',-2.95+i*.11,1.41,-2.96,.06,2.82,.06,A);box('slat',1.52+i*.11,1.41,-2.96,.06,2.82,.06,A);}
+box('marble',0,1.41,-2.98,2.9,2.82,.04,A);box('cove',-1.47,1.41,-2.95,.025,2.8,.02,A);box('cove',1.47,1.41,-2.95,.025,2.8,.02,A);
+/* B: arched niches and moulding */
+[-2.1,2.1].forEach(x=>{box('niche',x,1.15,-2.98,.95,1.9,.03,B);part('primitive: circle; radius:.475; thetaLength:180','niche',x,2.1,-2.963,B);
+ ring('brass',x,2.1,-2.95,.49,.015,B).setAttribute('geometry','arc',180);[.8,1.45].forEach(y=>{box('brass',x,y,-2.86,.9,.03,.2,B);cyl('pillow',x-.2,y+.17,-2.86,.07,.3,B);ball('marble',x+.18,y+.12,-2.86,.1,B);});});
+ring('brass',-2.1,2.1,-2.95,.49,.012,B).remove();
+[-1.35,1.35].forEach(x=>box('brass',x,1.45,-2.98,.03,2.5,.03,B));box('marble',0,1.45,-2.99,2.67,2.5,.02,B);
+/* TV unit */
+soft('wood',0,.34,-2.75,2.6,.34,.45,room,null,.04);box('brass',0,.15,-2.6,2.5,.02,.12);
+box('black',0,1.45,-2.92,1.75,1,.04);const tv=box('screen',0,1.45,-2.895,1.66,.92,.01);tv.classList.add('click');
+/* window with city view and curtains on the right wall */
+box('sky',3.08,1.45,-.5,.03,2.3,2.6);part('primitive: circle; radius:.16','orb',3.055,2.2,-1.1,room,'0 -90 0');
+for(let i=0;i<11;i++){const h=.35+(i*37%10)/13,z=-1.65+i*.23;box('city',3.05,.3+h/2,z,.02,h,.19);for(let j=0;j<3;j++)box('win',3.035,.4+j*h/3.6,z+((i+j)%2?.04:-.04),.01,.04,.04);}
+[-1.8,-.93,-.07,.8].forEach(z=>box('brass',3.02,1.45,z,.04,2.34,.04));
+[-2.25,1.25].forEach(z=>{for(let i=0;i<5;i++)cyl('curtain',2.99,1.42,z+i*.11-.2,.075,2.76);});
+/* rug */
+box('rug',-.2,.008,-.6,3.6,.012,2.8,A);box('brass',-.2,.012,-.6,3.3,.008,2.5,A);box('rug',-.2,.017,-.6,3.22,.006,2.42,A);
+cyl('rug',-.2,.01,-.6,1.65,.012,B);ring('brass',-.2,.018,-.6,1.48,.012,B);
+/* L sofa along the left side */
+const sofa=(g,r)=>{soft('sofa',-2.3,.24,-.5,1,.3,2.9,g,null,r);soft('sofa',-2.72,.66,-.5,.28,.7,2.9,g,null,r);
+ [-1.44,-.5,.44].forEach(z=>{soft('sofa',-2.2,.46,z,.85,.2,.9,g,null,r);soft('sofa',-2.52,.76,z,.24,.46,.86,g,'0 0 10',.11);});
+ soft('sofa',-1.45,.3,.5,.85,.42,.9,g,null,r);[-1.9,1.0].forEach(z=>soft('sofa',-2.25,.45,z,1.1,.6,.2,g,null,r));
+ [-1.55,-.5,.55].forEach((z,i)=>soft(i==1?'accent':'pillow',-2.32,.76,z,.15,.4,.45,g,'0 0 18',.07));};
+sofa(A,.07);sofa(B,.16);
+/* coffee tables */
+soft('marble',-.35,.4,-.6,1.2,.09,.7,A,null,.03);[-.82,.12].forEach(x=>box('brass',x,.19,-.6,.05,.36,.55,A));
+cyl('marble',-.45,.42,-.7,.5,.07,B);cyl('brass',-.45,.2,-.7,.2,.4,B);cyl('marble',.2,.3,-.25,.32,.05,B);cyl('brass',.2,.15,-.25,.04,.3,B);
+soft('accent',-.55,.49,-.65,.34,.05,.25,room,'0 20 0',.02);cyl('brass',-.15,.55,-.65,.07,.2);ball('leaf',-.15,.72,-.65,.13);
+/* armchair */
+const chair=group();chair.setAttribute('position','1.6 0 -.5');chair.setAttribute('rotation','0 -55 0');
+[soft('chair',0,.38,0,.85,.2,.78,chair),soft('chair',0,.77,-.34,.8,.68,.2,chair,'-8 0 0',.1),soft('chair',-.45,.54,0,.16,.36,.8,chair,null,.07),soft('chair',.45,.54,0,.16,.36,.8,chair,null,.07),soft('pillow',0,.68,-.17,.42,.32,.14,chair,'-12 0 0',.06)]
+.forEach(e=>{e.classList.add('click');e.addEventListener('click',()=>chair.object3D.rotation.y+=Math.PI/4);});
+[[-.36,-.3],[.36,-.3],[-.36,.3],[.36,.3]].forEach(([x,z])=>cyl('brass',x,.14,z,.022,.3,chair));
+/* floor lamp and plant */
+cyl('black',-2.6,.03,-2.3,.2,.04);cyl('brass',-2.6,.83,-2.3,.015,1.6);
+const lamp=cyl('shade',-2.6,1.65,-2.3,.22,.32);lamp.classList.add('click');
+cyl('marble',2.5,.25,-2.4,.23,.5);cyl('wood',2.5,.8,-2.4,.025,.7);
+for(let i=0;i<16;i++)ball('leaf',2.5+Math.cos(i*2.4)*.24,1.05+i*.05,-2.4+Math.sin(i*2.4)*.24,.13).setAttribute('scale','1 .55 1');
+
+const THEMES={
+ A:{n:'Modern Walnut Luxe',day:{wall:'#e8e2d8',side:'#d9d0c2',floor:'#b48a62',slat:'#6a4a32',sofa:'#e9e2d5',pillow:'#a8643f',accent:'#2f3b33',chair:'#2f4a3f',rug:'#cfc3ae',curtain:'#efe8dc',wood:'#5b3f2c',marble:'#ffffff',gyp:'#f7f4ee',ceil:'#ece7de'},
+  night:{n:'Amber Evening',wall:'#4a4048',side:'#2e2a33',floor:'#6b4a35',slat:'#3d281c',sofa:'#8d7f74',pillow:'#c9783f',accent:'#d8a657',chair:'#1f3a31',rug:'#5a4d45',curtain:'#4b3f4a',wood:'#3a2619',marble:'#b9ada3',gyp:'#8b827c',ceil:'#4a444a',cove:'#ffb45e'}},
+ B:{n:'Emerald Classic',day:{wall:'#e9e4da',side:'#1f4d42',floor:'#d6b894',niche:'#1f4d42',sofa:'#1e6252',pillow:'#d8a657',accent:'#f1e9da',chair:'#c58b76',rug:'#e4d9c6',curtain:'#d8cbb3',wood:'#2a2320',marble:'#ffffff',gyp:'#fbf8f2',ceil:'#e9e2d4'},
+  night:{n:'Royal Midnight',wall:'#2a3150',side:'#141b33',floor:'#4d3b35',niche:'#0e1a2b',sofa:'#3b2a63',pillow:'#e0b36a',accent:'#2f8f86',chair:'#8a2f4c',rug:'#27233f',curtain:'#232a4a',wood:'#17121a',marble:'#8f8da6',gyp:'#59597a',ceil:'#24263f',cove:'#8fa8ff'}}};
+let design='A',night=false,ceil=true,tvOn=false,lampOn=true;
+const rep={floor:['#wood','3 3'],slat:['#wood','.2 2'],wood:['#wood','2 .3'],marble:['#marble','1 1'],sofa:['#fabric','3 3'],chair:['#fabric','2 2'],rug:['#fabric','6 5'],pillow:['#fabric','1 1']};
+const lit=(k,color)=>document.querySelectorAll('.'+k).forEach(e=>e.setAttribute('material',{shader:'flat',color}));
+function apply(){
+ const t=THEMES[design],c=night?t.night:t.day;
+ A.setAttribute('visible',design==='A');B.setAttribute('visible',design==='B');
+ for(const k of ['wall','side','floor','slat','niche','sofa','pillow','accent','chair','rug','curtain','wood','marble','gyp','ceil']){
+  const m={color:c[k]||'#888',roughness:k==='marble'?.25:.8,metalness:0};
+  if(rep[k]){m.src=rep[k][0];m.repeat=rep[k][1];}
+  document.querySelectorAll('.'+k).forEach(e=>e.setAttribute('material',m));}
+ document.querySelectorAll('.brass').forEach(e=>e.setAttribute('material',{color:'#c9a060',metalness:.45,roughness:.3}));
+ document.querySelectorAll('.black,.trim').forEach(e=>e.setAttribute('material',{color:'#17171a',roughness:.4}));
+ document.querySelectorAll('.leaf').forEach(e=>e.setAttribute('material',{color:night?'#2c4a32':'#4f7a45'}));
+ const glow=night?c.cove:'#fff0cf';
+ lit('cove',ceil?glow:'#8d877f');lit('spot',ceil?'#fff6dd':'#55504a');lit('niche-light',glow);
+ lit('screen',tvOn?(night?'#3f7fd0':'#7db4e8'):'#0b0c10');lit('sky',night?'#0d1438':'#aed8f5');lit('orb',night?'#f4f1de':'#ffd66b');
+ lit('city',night?'#1a2147':'#8fa6bc');lit('win',night?'#ffd57a':'#d9e8f4');lit('shade',lampOn?'#ffe1ad':'#8a837a');
+ const L=(id,o)=>document.querySelector(id).setAttribute('light',o);
+ L('#amb',{color:night?'#aab0e0':'#fff5e8',intensity:(night?.38:.58)+(ceil?.08:-.08)});
+ L('#sun',{color:night?'#8ea2ff':'#fff1da',intensity:night?.15:.55});
+ L('#c1',{color:glow,intensity:ceil?(night?.9:.22):0});L('#c2',{color:'#ffb866',intensity:lampOn?(night?.8:.15):0});
+ document.querySelector('#name').textContent=night?c.n:t.n;
+ const on=(id,v)=>document.querySelector(id).className=v?'on':'';
+ on('#bA',design==='A');on('#bB',design==='B');on('#bN',night);on('#bC',ceil);on('#bT',tvOn);
+ document.querySelector('#bN').textContent=night?'☀️ Day':'🌙 Night';
+}
+const click=(q,f)=>document.querySelector(q).addEventListener('click',()=>{f();apply();});
+click('#bA',()=>design='A');click('#bB',()=>design='B');click('#bN',()=>night=!night);click('#bC',()=>ceil=!ceil);click('#bT',()=>tvOn=!tvOn);
+tv.addEventListener('click',()=>{tvOn=!tvOn;apply();});lamp.addEventListener('click',()=>{lampOn=!lampOn;apply();});
+const sc=document.querySelector('a-scene'),start=()=>setTimeout(apply,200);
+sc.hasLoaded?start():sc.addEventListener('loaded',start);
+</script>
+</body>
+</html>
